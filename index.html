@@ -123,6 +123,8 @@
   #login h2 { margin: 6px 0 4px; font-size: 24px; font-weight: 900; }
   #gbtn { display: flex; justify-content: center; min-height: 44px; margin: 16px 0 6px; }
   #loginMsg { color: var(--accent); margin-top: 8px; }
+  #wvWarn { text-align: left; margin: 14px 0 4px; }
+  #wvWarn button { margin-top: 8px; }
   a { color: var(--brand-dark); }
   /* Kucing jalan-jalan */
   #walker { position: fixed; left: 0; bottom: calc(53px + var(--safe-b)); z-index: 4; width: 84px; height: 62px; pointer-events: none; will-change: transform; }
@@ -191,6 +193,7 @@
   <div id="loginCat"></div>
   <h2>Claim Tracker</h2>
   <div class="muted">Log masuk dengan akaun Google yang didaftarkan.</div>
+  <div id="wvWarn" class="lock hidden"></div>
   <div id="gbtn"></div>
   <div class="small" id="loginMsg"></div>
 </div></div>
@@ -274,6 +277,7 @@ function showLogin(msg) {
   $('login').classList.remove('hidden');
   $('fab').classList.add('hidden');
   $('loginMsg').textContent = msg && !/Sila log masuk/.test(msg) ? msg : '';
+  tunjukAmaranBrowser();
   if (!CFG.GOOGLE_CLIENT_ID) { $('loginMsg').textContent = 'GOOGLE_CLIENT_ID belum ditetapkan dalam config.js'; return; }
   var tries = 0;
   (function wait() {
@@ -281,6 +285,47 @@ function showLogin(msg) {
     if (++tries > 75) { $('loginMsg').textContent = 'Butang Google tak dapat dimuat. Semak internet dan buka semula.'; return; }
     setTimeout(wait, 200);
   })();
+}
+/* Google sekat log masuk dalam browser dalam app (WhatsApp/Telegram/FB/IG), WebView dan Mi Browser.
+   Kesan dan tunjuk jalan keluar: buka dalam Chrome (Android) atau Safari (iPhone). */
+function browserDisekat() {
+  var ua = navigator.userAgent || '';
+  if (/MiuiBrowser|XiaoMi\/Mi|HeyTapBrowser|UCBrowser/i.test(ua)) return 'mi';
+  if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|Telegram|WhatsApp|MicroMessenger|TikTok|musical_ly|Snapchat/i.test(ua)) return 'app';
+  if (/Android/i.test(ua) && (/; wv\)/.test(ua) || /Version\/[\d.]+ Chrome\//.test(ua))) return 'app';
+  if (/iPhone|iPad|iPod/i.test(ua) && !/Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua)) return 'app';
+  return '';
+}
+function tunjukAmaranBrowser() {
+  var jenis = browserDisekat(), box = $('wvWarn');
+  if (!jenis) { box.classList.add('hidden'); return; }
+  var android = /Android/i.test(navigator.userAgent);
+  var nama = jenis === 'mi' ? 'browser ni' : 'browser dalam app chat ni';
+  var h = '<b>Google tak benarkan log masuk dalam ' + nama + '.</b><br>' +
+    (android ? 'Buka app ni dalam <b>Chrome</b>.' : 'Buka app ni dalam <b>Safari</b>.');
+  if (android) h += '<button class="block primary" onclick="bukaChrome()">Buka dalam Chrome</button>';
+  h += '<button class="block" onclick="salinLink()">Salin link</button>' +
+    '<div class="small muted" style="margin-top:6px">Kalau butang tak jalan: salin link, buka ' + (android ? 'Chrome' : 'Safari') + ', tampal link di atas.</div>';
+  box.innerHTML = h;
+  box.classList.remove('hidden');
+}
+function bukaChrome() {
+  var u = location.href.split('#')[0];
+  location.href = 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(u) + ';end';
+}
+function salinLink() {
+  var u = location.href.split('#')[0];
+  var ok = function () { toast('Link disalin. Buka Chrome/Safari dan tampal.', 4000); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(u).then(ok, function () { salinLama(u) ? ok() : toast(u, 8000); });
+  } else { salinLama(u) ? ok() : toast(u, 8000); }
+}
+function salinLama(u) {
+  try {
+    var t = document.createElement('textarea'); t.value = u; t.setAttribute('readonly', '');
+    t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+    var r = document.execCommand('copy'); document.body.removeChild(t); return r;
+  } catch (e) { return false; }
 }
 function initGsi() {
   if (!GSI_READY) {
